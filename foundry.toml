@@ -1,0 +1,38 @@
+[profile.default]
+src = "src"
+test = "test"
+out = "out"
+libs = ["lib"]
+# Compiler settings of the Robinhood Chain deployment. `forge build` here gives the same runtime code; the exact
+# metadata of each deployed contract (its settings and sources) is in deployed/, and script/reproduce.mjs rebuilds it.
+solc_version = "0.8.30"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200
+remappings = [
+  "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
+  "forge-std/=lib/forge-std/src/",
+]
+# The fork tests need a Robinhood Chain RPC: FOUNDRY_PROFILE=fork forge test
+no_match_contract = "ForkTest"
+
+[profile.default.fuzz]
+runs = 512
+
+[profile.default.invariant]
+runs = 128
+depth = 64
+fail_on_revert = false
+
+[profile.fork]
+match_contract = "ForkTest"
+no_match_contract = "NoContractHasThisName"
+eth_rpc_url = "https://rpc.mainnet.chain.robinhood.com"
+
+[rpc_endpoints]
+robinhood = "https://rpc.mainnet.chain.robinhood.com"
+
+[lint]
+# Expiry and staleness are time rules by design; their margins (days, 26 h) dwarf block time drift.
+exclude_lints = ["block-timestamp"]
+ignore = ["test/**/*.sol"]

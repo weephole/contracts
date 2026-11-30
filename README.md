@@ -1,0 +1,109 @@
+# Weephole contracts
+
+The Solidity contracts behind [Weephole](https://weephole.run) on Robinhood Chain (chain ID 4663): the Pro pass paid in
+ETH, and the registry that records released scans of verified projects.
+
+Every contract in this repository is the source of a contract deployed on Robinhood Chain, and every deployed contract
+can be rebuilt from it byte for byte (see [Reproduce the deployment](#reproduce-the-deployment)).
+
+## Deployed on Robinhood Chain
+
+| Contract | Address | Role |
+| :--- | :--- | :--- |
+| `WeepholePass` | [`0xd67857cd2f52114820B7B49966032785320134e3`](https://robinhoodchain.blockscout.com/address/0xd67857cd2f52114820B7B49966032785320134e3) | Sells Weephole Pro in 30 day passes for a USD price paid in ETH at the Chainlink ETH/USD rate. Each payment goes to the treasury in the same call, so the contract holds no ETH |
+| `WeepholeRegistry` | [`0xf316597654286C39dC880270360bBd20710c7976`](https://robinhoodchain.blockscout.com/address/0xf316597654286C39dC880270360bBd20710c7976) | One record per released scan of a verified project: its two scores, the share of the project read, a hash of the input, a hash of the public card, the scanner version and the scan time. Holds no funds |
+
+The pass reads the Chainlink ETH/USD feed on Robinhood Chain,
+[`0x78F3556b67E17Df817D51Ef5a990cDaF09E8d3A9`](https://robinhoodchain.blockscout.com/address/0x78F3556b67E17Df817D51Ef5a990cDaF09E8d3A9)
+(8 decimals). Pass payments go to the treasury
+[`0xFD55BEE222b01A1bf3De761973f730561a01730C`](https://robinhoodchain.blockscout.com/address/0xFD55BEE222b01A1bf3De761973f730561a01730C).
+
+## WeepholePass
+
+| Read or call | What it does |
+| :--- | :--- |
+| `priceUsd8()` | The price of one pass in USD with 8 decimals: `1500000000` is $15 |
+| `quote(periods)` | The ETH a purchase of `periods` passes costs now, in wei, rounded up |
+| `buy(beneficiary, periods, maxWei)` | Pays for `periods` passes of 30 days each (1 to 12) for `beneficiary`. Reverts when the cost passed `maxWei`, and returns any ETH sent above the cost |
+| `expiry(account)` | When the account's Pro time ends, in unix seconds |
+| `isPro(account)` | Whether that time is still running |
+
+A purchase adds its days after the time already running, or from now when none is. Every purchase emits
+`PassBought(payer, beneficiary, periods, costWei, ethUsd, newExpiry)`.
+
+## WeepholeRegistry
+
+| Read | What it returns |
+| :--- | :--- |
+| `latest(projectId)` | The newest record of a project and its id. `projectId` is a keccak256 hash of the project's Weephole id |
+| `get(id)` | One record by id |
+| `count()` | How many records exist |
+| `attester()` | The address that writes records |
+
+A record holds `projectId`, `subjectHash` (the repository commit, site hash or contract hash read), `reportHash`
+(sha256 of the canonical public card JSON), `securityScore` and `repoScore` (0 to 100; `repoScore` is 255 when the
+project has no repository), `coverageBps` (the share of the project read, 0 to 10000), `scannerVersion`, `scanTime`
+and `attestedAt`. The scores, hashes and times of a stored record are never rewritten, and each new record of a
+project must come from a later scan than the one before it.
+
+## Build and test
+
+Needs [Foundry](https://book.getfoundry.sh).
+
+```bash
+git clone --recurse-submodules https://github.com/weephole/contracts
+cd contracts
+forge build
+forge test                                   # 87 tests: unit, fuzz and invariants
+FOUNDRY_PROFILE=fork forge test              # 4 tests against Robinhood Chain and the live ETH/USD feed
+```
+
+The invariant suites check, among others, that the pass never holds ETH beyond a forced send, that the treasury and
+the payer move by exactly the cost, that a quote rounds up by at most one wei, that an expiry never goes back, and
+that registry records stay as written.
+
+## Reproduce the deployment
+
+`deployed/` holds the compiler metadata of each deployed contract, exactly as its bytecode commits to it.
+`script/reproduce.mjs` compiles the sources that metadata names, from this repository, with the same settings and
+solc 0.8.30, then compares the result with the code at each address:
+
+```bash
+node script/reproduce.mjs              # needs Node 18 and solc 0.8.30 (installed by `forge build`, or set SOLC)
+```
+
+```
+same metadata   WeepholePass (src/WeepholePass.sol, 6 sources)
+    same code   0xd67857cd2f52114820B7B49966032785320134e3  3568 bytes
+same metadata   WeepholeRegistry (src/WeepholeRegistry.sol, 4 sources)
+    same code   0xf316597654286C39dC880270360bBd20710c7976  3988 bytes
+
+Every deployed contract rebuilds from this repository.
+```
+
+Matching metadata proves each source file is the one deployed; matching code (apart from the immutables set in each
+constructor) proves the bytecode. The metadata records the remappings of the machine that built the release, which is
+why the exact rebuild goes through solc's standard JSON input rather than `forge build`. `forge build` here gives the
+same runtime code with a different metadata hash. `ROBINHOOD_RPC_URL` points the script at another RPC, and
+`--offline` compares the metadata only.
+
+## Layout
+
+| Path | Contents |
+| :--- | :--- |
+| `src/` | The deployed contracts |
+| `lib/openzeppelin-contracts/` | The OpenZeppelin Contracts 5.6.1 files the contracts import, verbatim, at the paths the deployed metadata names |
+| `lib/forge-std` | Foundry's test library, 1.17.0 (submodule, tests only) |
+| `test/` | Unit, invariant and fork tests |
+| `deployed/` | Addresses and the deployed compiler metadata |
+| `script/reproduce.mjs` | The byte-for-byte rebuild |
+
+## Related
+
+- [interfaces](https://github.com/weephole/interfaces): ABIs and addresses
+- [docs](https://github.com/weephole/docs): how the Weephole score works
+- [verify](https://github.com/weephole/verify): checks the live deployment against these sources from your own machine
+
+## License
+
+MIT
