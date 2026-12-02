@@ -1,19 +1,20 @@
 # Weephole contracts
 
 The Solidity contracts behind [Weephole](https://weephole.run), which runs on Elysium. On Elysium (chain ID 99901):
-the Pro pass paid in HYPE, the HYPE/USD feed it reads, and the contract that takes Review payments. On Robinhood Chain
-(chain ID 4663), where Weephole launched: the registry that records released scans of verified projects, and the first
-Pro pass, paid in ETH.
+the registry that records released scans of verified projects, the Pro pass paid in HYPE, the HYPE/USD feed it reads,
+and the contract that takes Review payments. On Robinhood Chain (chain ID 4663), where Weephole launched: the first
+registry, which keeps its earlier records, and the first Pro pass, paid in ETH.
 
 Every contract in this repository is the source of a deployed contract, and every deployed contract can be rebuilt
 from it byte for byte (see [Reproduce the deployment](#reproduce-the-deployment)).
 
 ## Deployed on Elysium
 
-Pro passes and Review packages are paid in HYPE on Elysium.
+Released scans of verified projects are recorded on Elysium, and Pro passes and Review packages are paid in HYPE there.
 
 | Contract | Address | Role |
 | :--- | :--- | :--- |
+| `WeepholeRegistry` | [`0x9c8c11d21C73aCB373AdbC57B7f8429b3b477f04`](https://elysium.kinetiq.xyz/address/0x9c8c11d21C73aCB373AdbC57B7f8429b3b477f04) | One record per released scan of a verified project: its two scores, the share of the project read, a hash of the input, a hash of the public card, the scanner version and the scan time. Holds no funds |
 | `WeepholePass` | [`0x23076B109fB4657B2023805ac77D3c09C2936526`](https://elysium.kinetiq.xyz/address/0x23076B109fB4657B2023805ac77D3c09C2936526) | Sells Weephole Pro in 30 day passes for a USD price paid in HYPE at the rate `WeepholeFeed` gives. Each payment goes to the treasury in the same call, so the contract holds no HYPE |
 | `WeepholeReview` | [`0xb2B96dEEb0C406A9c4d2ac79841DC81FAf2914E3`](https://elysium.kinetiq.xyz/address/0xb2B96dEEb0C406A9c4d2ac79841DC81FAf2914E3) | Takes the payment of a Review order: Token Review $49, Project Review $149, Protocol Review $399, paid in HYPE at the rate `WeepholeFeed` gives. Each payment goes to the treasury in the same call, so the contract holds no HYPE |
 | `WeepholeFeed` | [`0xd67857cd2f52114820B7B49966032785320134e3`](https://elysium.kinetiq.xyz/address/0xd67857cd2f52114820B7B49966032785320134e3) | The HYPE/USD price both contracts read, with 8 decimals, in the Chainlink AggregatorV3 shape. A keeper writes the HyperCore oracle price of HYPE into it |
@@ -22,11 +23,13 @@ Payments go to the treasury
 [`0xFD55BEE222b01A1bf3De761973f730561a01730C`](https://elysium.kinetiq.xyz/address/0xFD55BEE222b01A1bf3De761973f730561a01730C).
 The feed's keeper is
 [`0x4E0fd8E14403b573270B36e5ab2EdfF6F683Ba21`](https://elysium.kinetiq.xyz/address/0x4E0fd8E14403b573270B36e5ab2EdfF6F683Ba21).
+The registry's attester, the address that writes records, is
+[`0x28b68c242f26d559893b49A9a3982cac3da19549`](https://elysium.kinetiq.xyz/address/0x28b68c242f26d559893b49A9a3982cac3da19549).
 
 ## Deployed on Robinhood Chain
 
-The earlier deployment, where Weephole launched. The registry still records released scans there, and a pass bought
-there keeps counting.
+The earlier deployment, where Weephole launched. Its registry keeps the records written there before records moved to
+Elysium, and a pass bought there keeps counting.
 
 | Contract | Address | Role |
 | :--- | :--- | :--- |
@@ -123,6 +126,7 @@ same metadata   WeepholePass (src/WeepholePass.sol, 6 sources)
     same code   0x23076B109fB4657B2023805ac77D3c09C2936526  3568 bytes  Elysium
 same metadata   WeepholeRegistry (src/WeepholeRegistry.sol, 4 sources)
     same code   0xf316597654286C39dC880270360bBd20710c7976  3988 bytes  Robinhood Chain
+    same code   0x9c8c11d21C73aCB373AdbC57B7f8429b3b477f04  3988 bytes  Elysium
 same metadata   WeepholeReview (src/WeepholeReview.sol, 6 sources)
     same code   0xb2B96dEEb0C406A9c4d2ac79841DC81FAf2914E3  4060 bytes  Elysium
 
