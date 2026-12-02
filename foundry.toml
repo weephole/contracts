@@ -3,8 +3,8 @@ src = "src"
 test = "test"
 out = "out"
 libs = ["lib"]
-# Compiler settings of the Robinhood Chain deployment. `forge build` here gives the same runtime code; the exact
-# metadata of each deployed contract (its settings and sources) is in deployed/, and script/reproduce.mjs rebuilds it.
+# Compiler settings of the Robinhood Chain and Elysium deployments. `forge build` here gives the same runtime code; the
+# exact metadata of each deployed contract (its settings and sources) is in deployed/, and script/reproduce.mjs rebuilds it.
 solc_version = "0.8.30"
 evm_version = "cancun"
 optimizer = true
@@ -13,6 +13,8 @@ remappings = [
   "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
   "forge-std/=lib/forge-std/src/",
 ]
+# WeepholeReview.t.sol reads the review contract's ABI from its build artifact (test_abi_hasNoOtherAdminSurface).
+fs_permissions = [{ access = "read", path = "./out" }]
 # The fork tests need a Robinhood Chain RPC: FOUNDRY_PROFILE=fork forge test
 no_match_contract = "ForkTest"
 

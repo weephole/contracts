@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Rebuilds every Weephole contract deployed on Robinhood Chain (chain 4663) from the sources in this repository and
-// checks the result against the chain.
+// Rebuilds every Weephole contract deployed on Robinhood Chain (chain 4663) and Elysium (chain 99901) from the sources
+// in this repository and checks the result against each chain.
 //
 //   node script/reproduce.mjs                 compile and compare with the code at each address
 //   node script/reproduce.mjs --offline       compile and compare the metadata only
@@ -11,8 +11,12 @@
 //   1. the compiler emits the same metadata, byte for byte, so every source file here is the one deployed, and
 //   2. the runtime bytecode equals the code on chain, apart from the immutable values set at construction.
 //
+// deployed/addresses.json lists the addresses of each contract per chain. One metadata file can cover several
+// addresses: the pass on Robinhood Chain and the pass on Elysium are the same build with other constructor values.
+//
 // solc 0.8.30 is found at $SOLC, then in Foundry's and svm's usual folders. RPC: $ROBINHOOD_RPC_URL, else the public
-// endpoint, else a second public endpoint when the first cannot be reached. No dependencies beyond Node 18.
+// endpoint, else a second public endpoint when the first cannot be reached; $ELYSIUM_RPC_URL, else Elysium's public
+// endpoint. No dependencies beyond Node 18.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
@@ -21,9 +25,18 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OFFLINE = process.argv.includes("--offline");
-const RPCS = process.env.ROBINHOOD_RPC_URL
-  ? [process.env.ROBINHOOD_RPC_URL]
-  : ["https://rpc.mainnet.chain.robinhood.com", "https://robinhood.api.pocket.network"];
+const CHAINS = {
+  4663: {
+    name: "Robinhood Chain",
+    rpcs: process.env.ROBINHOOD_RPC_URL
+      ? [process.env.ROBINHOOD_RPC_URL]
+      : ["https://rpc.mainnet.chain.robinhood.com", "https://robinhood.api.pocket.network"],
+  },
+  99901: {
+    name: "Elysium",
+    rpcs: process.env.ELYSIUM_RPC_URL ? [process.env.ELYSIUM_RPC_URL] : ["https://rpc.elysium.kinetiq.xyz"],
+  },
+};
 const SOLC_VERSION = "0.8.30+commit.73712a01";
 const DEPLOYMENTS = JSON.parse(readFileSync(join(ROOT, "deployed/addresses.json"), "utf8"));
 
@@ -41,9 +54,9 @@ function findSolc() {
   return hit;
 }
 
-async function rpc(method, params) {
+async function rpc(chainId, method, params) {
   let last;
-  for (const url of RPCS) {
+  for (const url of CHAINS[chainId].rpcs) {
     try {
       const r = await fetch(url, {
         method: "POST",
@@ -75,8 +88,10 @@ function maskImmutables(a, b, refs) {
 }
 
 if (!OFFLINE) {
-  const chainId = Number(await rpc("eth_chainId", []));
-  if (chainId !== 4663) throw new Error(`the RPC answers chain ${chainId}, not Robinhood Chain 4663`);
+  for (const expected of Object.keys(DEPLOYMENTS).map(Number)) {
+    const chainId = Number(await rpc(expected, "eth_chainId", []));
+    if (chainId !== expected) throw new Error(`the RPC answers chain ${chainId}, not ${CHAINS[expected].name} ${expected}`);
+  }
 }
 
 const solc = findSolc();
@@ -100,12 +115,14 @@ for (const file of readdirSync(join(ROOT, "deployed")).filter((f) => f.endsWith(
   const lines = [`${sameMetadata ? "same metadata " : "OTHER METADATA"}  ${contract} (${targetPath}, ${Object.keys(meta.sources).length} sources)`];
   let ok = sameMetadata;
   if (!OFFLINE) {
-    for (const address of DEPLOYMENTS[contract] ?? []) {
-      const onChain = (await rpc("eth_getCode", [address, "latest"])).slice(2);
-      const [x, y] = maskImmutables(built.evm.deployedBytecode.object, onChain, built.evm.deployedBytecode.immutableReferences);
-      const same = x.length === y.length && x.equals(y);
-      ok &&= same;
-      lines.push(`    ${same ? "same code " : "OTHER CODE"}  ${address}  ${y.length} bytes`);
+    for (const [chainId, contracts] of Object.entries(DEPLOYMENTS)) {
+      for (const address of contracts[contract] ?? []) {
+        const onChain = (await rpc(Number(chainId), "eth_getCode", [address, "latest"])).slice(2);
+        const [x, y] = maskImmutables(built.evm.deployedBytecode.object, onChain, built.evm.deployedBytecode.immutableReferences);
+        const same = x.length === y.length && x.equals(y);
+        ok &&= same;
+        lines.push(`    ${same ? "same code " : "OTHER CODE"}  ${address}  ${y.length} bytes  ${CHAINS[chainId].name}`);
+      }
     }
   }
   if (!ok) failed++;

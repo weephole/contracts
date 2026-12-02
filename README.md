@@ -1,10 +1,11 @@
 # Weephole contracts
 
-The Solidity contracts behind [Weephole](https://weephole.run) on Robinhood Chain (chain ID 4663): the Pro pass paid in
-ETH, and the registry that records released scans of verified projects.
+The Solidity contracts behind [Weephole](https://weephole.run). On Robinhood Chain (chain ID 4663): the registry that
+records released scans of verified projects, and the first Pro pass, paid in ETH. On Elysium (chain ID 99901): the Pro
+pass paid in HYPE, the HYPE/USD feed it reads, and the contract that takes Review payments.
 
-Every contract in this repository is the source of a contract deployed on Robinhood Chain, and every deployed contract
-can be rebuilt from it byte for byte (see [Reproduce the deployment](#reproduce-the-deployment)).
+Every contract in this repository is the source of a deployed contract, and every deployed contract can be rebuilt
+from it byte for byte (see [Reproduce the deployment](#reproduce-the-deployment)).
 
 ## Deployed on Robinhood Chain
 
@@ -18,6 +19,21 @@ The pass reads the Chainlink ETH/USD feed on Robinhood Chain,
 (8 decimals). Pass payments go to the treasury
 [`0xFD55BEE222b01A1bf3De761973f730561a01730C`](https://robinhoodchain.blockscout.com/address/0xFD55BEE222b01A1bf3De761973f730561a01730C).
 
+## Deployed on Elysium
+
+New Pro passes and Review packages are paid in HYPE on Elysium.
+
+| Contract | Address | Role |
+| :--- | :--- | :--- |
+| `WeepholePass` | [`0x23076B109fB4657B2023805ac77D3c09C2936526`](https://elysium.kinetiq.xyz/address/0x23076B109fB4657B2023805ac77D3c09C2936526) | The same pass contract, built from the same source: Weephole Pro in 30 day passes for a USD price paid in HYPE at the rate `WeepholeFeed` gives. Each payment goes to the treasury in the same call, so the contract holds no HYPE |
+| `WeepholeReview` | [`0xb2B96dEEb0C406A9c4d2ac79841DC81FAf2914E3`](https://elysium.kinetiq.xyz/address/0xb2B96dEEb0C406A9c4d2ac79841DC81FAf2914E3) | Takes the payment of a Review order: Token Review $49, Project Review $149, Protocol Review $399, paid in HYPE at the rate `WeepholeFeed` gives. Each payment goes to the treasury in the same call, so the contract holds no HYPE |
+| `WeepholeFeed` | [`0xd67857cd2f52114820B7B49966032785320134e3`](https://elysium.kinetiq.xyz/address/0xd67857cd2f52114820B7B49966032785320134e3) | The HYPE/USD price both contracts read, with 8 decimals, in the Chainlink AggregatorV3 shape. A keeper writes the HyperCore oracle price of HYPE into it |
+
+Payments on Elysium go to the same treasury,
+[`0xFD55BEE222b01A1bf3De761973f730561a01730C`](https://elysium.kinetiq.xyz/address/0xFD55BEE222b01A1bf3De761973f730561a01730C).
+The feed's keeper is
+[`0x4E0fd8E14403b573270B36e5ab2EdfF6F683Ba21`](https://elysium.kinetiq.xyz/address/0x4E0fd8E14403b573270B36e5ab2EdfF6F683Ba21).
+
 ## WeepholePass
 
 | Read or call | What it does |
@@ -29,7 +45,30 @@ The pass reads the Chainlink ETH/USD feed on Robinhood Chain,
 | `isPro(account)` | Whether that time is still running |
 
 A purchase adds its days after the time already running, or from now when none is. Every purchase emits
-`PassBought(payer, beneficiary, periods, costWei, ethUsd, newExpiry)`.
+`PassBought(payer, beneficiary, periods, costWei, ethUsd, newExpiry)`. On Elysium the same calls quote and take HYPE,
+and `ethUsdFeed()` is `WeepholeFeed`.
+
+## WeepholeReview
+
+| Read or call | What it does |
+| :--- | :--- |
+| `priceUsd8(packageId)` | The price of a package in USD with 8 decimals: `1` Token Review, `2` Project Review, `3` Protocol Review |
+| `quote(packageId)` | The HYPE that package costs now, in wei, rounded up |
+| `pay(orderId, packageId, maxWei)` | Pays an order once. `orderId` is the id Weephole gives the order. Reverts when the cost passed `maxWei`, and returns any HYPE sent above the cost |
+| `paymentOf(orderId)` | The payment of an order: `payer`, `packageId`, `paidAt`, `costWei` and `priceUsd8`. `payer` is zero while it is unpaid |
+
+Every payment emits `ReviewPaid(orderId, payer, packageId, costWei, priceUsd8, usdPrice)`. Weephole reads
+`paymentOf(orderId)` to start the review.
+
+## WeepholeFeed
+
+| Read | What it returns |
+| :--- | :--- |
+| `latestRoundData()` | `roundId`, `answer` (HYPE in USD with 8 decimals), `startedAt`, `updatedAt` and `answeredInRound`, as a Chainlink feed answers |
+| `decimals()` · `description()` | `8` and `HYPE / USD` |
+| `keeper()` | The address that writes the price |
+
+The pass and `WeepholeReview` take an answer only while it is fresher than 26 hours.
 
 ## WeepholeRegistry
 
@@ -54,13 +93,13 @@ Needs [Foundry](https://book.getfoundry.sh).
 git clone --recurse-submodules https://github.com/weephole/contracts
 cd contracts
 forge build
-forge test                                   # 87 tests: unit, fuzz and invariants
+forge test                                   # 120 tests: unit, fuzz and invariants
 FOUNDRY_PROFILE=fork forge test              # 4 tests against Robinhood Chain and the live ETH/USD feed
 ```
 
 The invariant suites check, among others, that the pass never holds ETH beyond a forced send, that the treasury and
-the payer move by exactly the cost, that a quote rounds up by at most one wei, that an expiry never goes back, and
-that registry records stay as written.
+the payer move by exactly the cost, that a quote rounds up by at most one wei, that an expiry never goes back, that
+registry records stay as written, and that every Review payment reaches the treasury and each order is paid once.
 
 ## Reproduce the deployment
 
@@ -73,10 +112,15 @@ node script/reproduce.mjs              # needs Node 18 and solc 0.8.30 (installe
 ```
 
 ```
+same metadata   WeepholeFeed (src/WeepholeFeed.sol, 4 sources)
+    same code   0xd67857cd2f52114820B7B49966032785320134e3  1597 bytes  Elysium
 same metadata   WeepholePass (src/WeepholePass.sol, 6 sources)
-    same code   0xd67857cd2f52114820B7B49966032785320134e3  3568 bytes
+    same code   0xd67857cd2f52114820B7B49966032785320134e3  3568 bytes  Robinhood Chain
+    same code   0x23076B109fB4657B2023805ac77D3c09C2936526  3568 bytes  Elysium
 same metadata   WeepholeRegistry (src/WeepholeRegistry.sol, 4 sources)
-    same code   0xf316597654286C39dC880270360bBd20710c7976  3988 bytes
+    same code   0xf316597654286C39dC880270360bBd20710c7976  3988 bytes  Robinhood Chain
+same metadata   WeepholeReview (src/WeepholeReview.sol, 6 sources)
+    same code   0xb2B96dEEb0C406A9c4d2ac79841DC81FAf2914E3  4060 bytes  Elysium
 
 Every deployed contract rebuilds from this repository.
 ```
@@ -84,7 +128,8 @@ Every deployed contract rebuilds from this repository.
 Matching metadata proves each source file is the one deployed; matching code (apart from the immutables set in each
 constructor) proves the bytecode. The metadata records the remappings of the machine that built the release, which is
 why the exact rebuild goes through solc's standard JSON input rather than `forge build`. `forge build` here gives the
-same runtime code with a different metadata hash. `ROBINHOOD_RPC_URL` points the script at another RPC, and
+same runtime code with a different metadata hash. Both passes come from one metadata file: they are the same build,
+with their own constructor values. `ROBINHOOD_RPC_URL` and `ELYSIUM_RPC_URL` point the script at other RPCs, and
 `--offline` compares the metadata only.
 
 ## Layout
@@ -95,7 +140,7 @@ same runtime code with a different metadata hash. `ROBINHOOD_RPC_URL` points the
 | `lib/openzeppelin-contracts/` | The OpenZeppelin Contracts 5.6.1 files the contracts import, verbatim, at the paths the deployed metadata names |
 | `lib/forge-std` | Foundry's test library, 1.17.0 (submodule, tests only) |
 | `test/` | Unit, invariant and fork tests |
-| `deployed/` | Addresses and the deployed compiler metadata |
+| `deployed/` | Addresses per chain and the deployed compiler metadata |
 | `script/reproduce.mjs` | The byte-for-byte rebuild |
 
 ## Related
