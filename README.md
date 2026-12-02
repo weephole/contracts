@@ -1,52 +1,56 @@
 # Weephole contracts
 
-The Solidity contracts behind [Weephole](https://weephole.run). On Robinhood Chain (chain ID 4663): the registry that
-records released scans of verified projects, and the first Pro pass, paid in ETH. On Elysium (chain ID 99901): the Pro
-pass paid in HYPE, the HYPE/USD feed it reads, and the contract that takes Review payments.
+The Solidity contracts behind [Weephole](https://weephole.run), which runs on Elysium. On Elysium (chain ID 99901):
+the Pro pass paid in HYPE, the HYPE/USD feed it reads, and the contract that takes Review payments. On Robinhood Chain
+(chain ID 4663), where Weephole launched: the registry that records released scans of verified projects, and the first
+Pro pass, paid in ETH.
 
 Every contract in this repository is the source of a deployed contract, and every deployed contract can be rebuilt
 from it byte for byte (see [Reproduce the deployment](#reproduce-the-deployment)).
 
-## Deployed on Robinhood Chain
-
-| Contract | Address | Role |
-| :--- | :--- | :--- |
-| `WeepholePass` | [`0xd67857cd2f52114820B7B49966032785320134e3`](https://robinhoodchain.blockscout.com/address/0xd67857cd2f52114820B7B49966032785320134e3) | Sells Weephole Pro in 30 day passes for a USD price paid in ETH at the Chainlink ETH/USD rate. Each payment goes to the treasury in the same call, so the contract holds no ETH |
-| `WeepholeRegistry` | [`0xf316597654286C39dC880270360bBd20710c7976`](https://robinhoodchain.blockscout.com/address/0xf316597654286C39dC880270360bBd20710c7976) | One record per released scan of a verified project: its two scores, the share of the project read, a hash of the input, a hash of the public card, the scanner version and the scan time. Holds no funds |
-
-The pass reads the Chainlink ETH/USD feed on Robinhood Chain,
-[`0x78F3556b67E17Df817D51Ef5a990cDaF09E8d3A9`](https://robinhoodchain.blockscout.com/address/0x78F3556b67E17Df817D51Ef5a990cDaF09E8d3A9)
-(8 decimals). Pass payments go to the treasury
-[`0xFD55BEE222b01A1bf3De761973f730561a01730C`](https://robinhoodchain.blockscout.com/address/0xFD55BEE222b01A1bf3De761973f730561a01730C).
-
 ## Deployed on Elysium
 
-New Pro passes and Review packages are paid in HYPE on Elysium.
+Pro passes and Review packages are paid in HYPE on Elysium.
 
 | Contract | Address | Role |
 | :--- | :--- | :--- |
-| `WeepholePass` | [`0x23076B109fB4657B2023805ac77D3c09C2936526`](https://elysium.kinetiq.xyz/address/0x23076B109fB4657B2023805ac77D3c09C2936526) | The same pass contract, built from the same source: Weephole Pro in 30 day passes for a USD price paid in HYPE at the rate `WeepholeFeed` gives. Each payment goes to the treasury in the same call, so the contract holds no HYPE |
+| `WeepholePass` | [`0x23076B109fB4657B2023805ac77D3c09C2936526`](https://elysium.kinetiq.xyz/address/0x23076B109fB4657B2023805ac77D3c09C2936526) | Sells Weephole Pro in 30 day passes for a USD price paid in HYPE at the rate `WeepholeFeed` gives. Each payment goes to the treasury in the same call, so the contract holds no HYPE |
 | `WeepholeReview` | [`0xb2B96dEEb0C406A9c4d2ac79841DC81FAf2914E3`](https://elysium.kinetiq.xyz/address/0xb2B96dEEb0C406A9c4d2ac79841DC81FAf2914E3) | Takes the payment of a Review order: Token Review $49, Project Review $149, Protocol Review $399, paid in HYPE at the rate `WeepholeFeed` gives. Each payment goes to the treasury in the same call, so the contract holds no HYPE |
 | `WeepholeFeed` | [`0xd67857cd2f52114820B7B49966032785320134e3`](https://elysium.kinetiq.xyz/address/0xd67857cd2f52114820B7B49966032785320134e3) | The HYPE/USD price both contracts read, with 8 decimals, in the Chainlink AggregatorV3 shape. A keeper writes the HyperCore oracle price of HYPE into it |
 
-Payments on Elysium go to the same treasury,
+Payments go to the treasury
 [`0xFD55BEE222b01A1bf3De761973f730561a01730C`](https://elysium.kinetiq.xyz/address/0xFD55BEE222b01A1bf3De761973f730561a01730C).
 The feed's keeper is
 [`0x4E0fd8E14403b573270B36e5ab2EdfF6F683Ba21`](https://elysium.kinetiq.xyz/address/0x4E0fd8E14403b573270B36e5ab2EdfF6F683Ba21).
+
+## Deployed on Robinhood Chain
+
+The earlier deployment, where Weephole launched. The registry still records released scans there, and a pass bought
+there keeps counting.
+
+| Contract | Address | Role |
+| :--- | :--- | :--- |
+| `WeepholeRegistry` | [`0xf316597654286C39dC880270360bBd20710c7976`](https://robinhoodchain.blockscout.com/address/0xf316597654286C39dC880270360bBd20710c7976) | One record per released scan of a verified project: its two scores, the share of the project read, a hash of the input, a hash of the public card, the scanner version and the scan time. Holds no funds |
+| `WeepholePass` | [`0xd67857cd2f52114820B7B49966032785320134e3`](https://robinhoodchain.blockscout.com/address/0xd67857cd2f52114820B7B49966032785320134e3) | The same pass contract, built from the same source: Weephole Pro in 30 day passes for a USD price paid in ETH at the Chainlink ETH/USD rate. Each payment goes to the treasury in the same call, so the contract holds no ETH |
+
+The pass reads the Chainlink ETH/USD feed on Robinhood Chain,
+[`0x78F3556b67E17Df817D51Ef5a990cDaF09E8d3A9`](https://robinhoodchain.blockscout.com/address/0x78F3556b67E17Df817D51Ef5a990cDaF09E8d3A9)
+(8 decimals). Pass payments go to the same treasury
+[`0xFD55BEE222b01A1bf3De761973f730561a01730C`](https://robinhoodchain.blockscout.com/address/0xFD55BEE222b01A1bf3De761973f730561a01730C).
 
 ## WeepholePass
 
 | Read or call | What it does |
 | :--- | :--- |
 | `priceUsd8()` | The price of one pass in USD with 8 decimals: `1500000000` is $15 |
-| `quote(periods)` | The ETH a purchase of `periods` passes costs now, in wei, rounded up |
-| `buy(beneficiary, periods, maxWei)` | Pays for `periods` passes of 30 days each (1 to 12) for `beneficiary`. Reverts when the cost passed `maxWei`, and returns any ETH sent above the cost |
+| `quote(periods)` | What a purchase of `periods` passes costs now, in wei of the chain's coin (HYPE on Elysium, ETH on Robinhood Chain), rounded up |
+| `buy(beneficiary, periods, maxWei)` | Pays for `periods` passes of 30 days each (1 to 12) for `beneficiary`. Reverts when the cost passed `maxWei`, and returns any coin sent above the cost |
 | `expiry(account)` | When the account's Pro time ends, in unix seconds |
 | `isPro(account)` | Whether that time is still running |
 
 A purchase adds its days after the time already running, or from now when none is. Every purchase emits
-`PassBought(payer, beneficiary, periods, costWei, ethUsd, newExpiry)`. On Elysium the same calls quote and take HYPE,
-and `ethUsdFeed()` is `WeepholeFeed`.
+`PassBought(payer, beneficiary, periods, costWei, ethUsd, newExpiry)`. The names stay the same on both chains: on
+Elysium `ethUsdFeed()` is `WeepholeFeed` and `ethUsd` is the HYPE/USD price it gave.
 
 ## WeepholeReview
 
