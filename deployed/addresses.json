@@ -1,7 +1,9 @@
 {
   "4663": {
     "WeepholeRegistry": ["0xf316597654286C39dC880270360bBd20710c7976"],
-    "WeepholePass": ["0xd67857cd2f52114820B7B49966032785320134e3"]
+    "WeepholePass": ["0xd67857cd2f52114820B7B49966032785320134e3"],
+    "WeepholeReview": ["0xC75170A8b3c89d5ad3Dd9BAA0eB0449A3b2F9B4f"],
+    "WeepholeRouter": ["0xCC9F7f80BFC26e67ae59EC6667d161b9aeCaBEBe"]
   },
   "99901": {
     "WeepholeFeed": ["0xd67857cd2f52114820B7B49966032785320134e3"],
