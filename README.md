@@ -4,7 +4,7 @@ The Solidity contracts behind [Weephole](https://weephole.run), which runs on Ro
 (chain ID 4663): the registry that records released scans of verified projects, the Pro pass and the contract that
 takes Review payments, both paid in ETH, and the router for trades on a Pons launch curve. On Elysium (chain ID 99901):
 a second registry, where a project whose contract lives on Elysium is recorded as well, the Pro pass and the Review
-contract paid in HYPE, and the HYPE/USD feed they read.
+contract for paying in HYPE, the other direct way, and the HYPE/USD feed they read.
 
 Every contract in this repository is the source of a deployed contract, and every deployed contract can be rebuilt
 from it byte for byte (see [Reproduce the deployment](#reproduce-the-deployment)).
@@ -31,7 +31,7 @@ The registry's attester, the address that writes records, is
 ## Deployed on Elysium
 
 A project whose contract lives on Elysium is recorded in the Elysium registry too, by the same attester. Pro passes and
-Review packages are paid in HYPE there.
+Review packages can be paid in HYPE there, the other direct way besides ETH on Robinhood Chain.
 
 | Contract | Address | Role |
 | :--- | :--- | :--- |
